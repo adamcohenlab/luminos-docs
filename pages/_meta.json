@@ -9,6 +9,11 @@
   "new-rig": "Setting up a New Rig",
   "customize-ui": "Customize the User Interface",
   "viewing-data": "Viewing the data",
+  "approvals": {
+    "title": "Sign in",
+    "type": "page",
+    "href": "https://approvals.luminosmicroscopy.com/"
+  },
   "contact": {
     "title": "Contact ↗",
     "type": "page",
