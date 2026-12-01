@@ -1,0 +1,51 @@
+:root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; color: #18243b; background: #f7f9fc; }
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 16px; line-height: 1.5; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem max(1.2rem, calc((100% - 1100px) / 2)); border-bottom: 1px solid #dfe6f1; background: #fff; }
+.brand { color: #12213b; font-size: 1.1rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.brand span { color: #5c43c4; font-weight: 600; }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+nav a, nav .link, .back { color: #50617c; text-decoration: none; font-size: .9rem; }
+nav form { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 3rem 1.2rem 5rem; }
+h1 { margin: .25rem 0 .8rem; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
+h2 { margin: 0; font-size: 1.3rem; }
+h3 { margin: 1.2rem 0 .4rem; font-size: 1rem; }
+p { color: #586a84; }
+.eyebrow { color: #6c50cc; font-weight: 750; letter-spacing: .09em; font-size: .85rem; text-transform: uppercase; }
+.intro { max-width: 680px; padding-top: 4rem; }
+.intro p:not(.eyebrow) { font-size: 1.1rem; margin: 1.4rem 0 2rem; }
+section { margin-top: 2rem; }
+.section-title { display: flex; align-items: center; gap: .7rem; }
+.section-title span { padding: .15rem .5rem; color: #5c43c4; border-radius: 999px; background: #eae6fb; font-size: .85rem; }
+.list { display: grid; gap: .7rem; margin-top: 1rem; }
+.card { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 1rem 1.15rem; border: 1px solid #dce4ef; border-radius: 10px; background: white; box-shadow: 0 4px 12px #1c31510a; }
+.card h3 { margin: 0; color: #18243b; }
+.card p, .card span { margin: .25rem 0 0; color: #687b93; font-size: .9rem; overflow-wrap: anywhere; }
+.card strong { color: #5b46b5; font-size: .9rem; }
+.proposal { text-decoration: none; }
+.proposal:hover { border-color: #806fce; }
+.empty, .notice { padding: 1rem; border-radius: 8px; background: #edf1f8; }
+.notice { color: #30475e; }
+button, .button { display: inline-block; padding: .65rem .95rem; border: 1px solid #5e49c5; border-radius: 7px; background: #5e49c5; color: #fff; font: inherit; font-weight: 650; cursor: pointer; text-decoration: none; }
+button:hover, .button:hover { background: #4d3ba7; }
+button.secondary { border-color: #c9d3e1; background: #fff; color: #24344a; }
+button.link { border: 0; padding: 0; background: transparent; font-weight: 500; }
+.pair { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+label { font-weight: 650; }
+input { min-width: 0; max-width: 28rem; flex: 1; padding: .65rem; border: 1px solid #bbc9da; border-radius: 7px; font: inherit; }
+.detail-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1rem; }
+.detail-grid section { padding: 1.2rem; border: 1px solid #dce4ef; border-radius: 10px; background: white; }
+dt { margin-top: .7rem; color: #65748a; font-size: .85rem; }
+dd { margin: .15rem 0; overflow-wrap: anywhere; }
+.digest { font-family: ui-monospace, monospace; font-size: .8rem; }
+pre { max-height: 38rem; overflow: auto; padding: 1rem; border-radius: 8px; color: #d9e6f5; background: #18243b; font-size: .85rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lead { color: #24344a; font-size: 1.1rem; overflow-wrap: anywhere; }
+.detail-grid section.signed { border-color: #806fce; }
+.unverified { padding: 1.2rem; border: 1px dashed #c4a54a; border-radius: 10px; background: #fffbef; }
+.unverified h2 { color: #6b5312; }
+.unverified dd { white-space: pre-wrap; }
+dd ul { margin: .2rem 0; padding-left: 1.2rem; }
+.decision { position: sticky; bottom: 0; padding: 1rem; border: 1px solid #dce4ef; border-radius: 10px; background: #fff; }
+.decision form { display: flex; gap: .7rem; }
+@media (max-width: 650px) { header { align-items: flex-start; flex-direction: column; } main { padding-top: 2rem; } .detail-grid { grid-template-columns: 1fr; gap: 0; } .pair label, .pair input { flex-basis: 100%; max-width: none; } }

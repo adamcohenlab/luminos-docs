@@ -1,0 +1,47 @@
+# Luminos approval service
+
+This server handles institutional sign-in, pairing, proposal review and audit history. The public Nextra documentation is a separate application. Owner approval mode is opt-in for emulator testing. It adds a remote way to decide: approval at the rig always works, and the first decision counts. A request decided at the rig first is withdrawn here ("Decided at the rig").
+
+## CILogon registration
+
+CILogon approved **Luminos Research Instrument Approvals** with the redirect URI `https://approvals.luminosmicroscopy.com/auth/callback` and scopes `openid profile email org.cilogon.userinfo`. The public client ID and approved origin are in `.env.example`. Operators choose their institution at CILogon. The server uses Authorization Code with PKCE and binds session ownership to the verified issuer and subject. [CILogon OIDC documentation](https://www.cilogon.org/oidc)
+
+Set `CILOGON_CLIENT_SECRET` from the original registration in the server's secret store or the git-ignored `.env` file in this directory. Docker Compose uses that file to supply environment variables. With Node.js 24, `npm start` also reads it. For a local Node listener, set `APPROVAL_HOST=127.0.0.1`, `APPROVAL_DATABASE=./data/approvals.sqlite` and `APPROVAL_TRUST_PROXY=0` when connecting directly. The registered HTTPS hostname must reach the service for CILogon to return to it.
+
+To check live sign-in once the service is reachable, open the portal and choose **Sign in with CILogon**. Complete your institutional sign-in and verify that the portal returns you to **My sessions**. `APPROVAL_RIG_CREDENTIALS={}` allows this check before provisioning any rig.
+
+## Pair an emulated rig
+
+1. Generate independent 32-byte random base64url keys for the rig API credential and local signing key, for example with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Add the rig ID and its API key to the portal's `APPROVAL_RIG_CREDENTIALS` JSON object and reload the service environment. With Docker Compose, use `docker compose -f compose.example.yml up -d --force-recreate approvals` to pick up the updated `.env`. Keep the local signing key on the instrument computer.
+2. Start MATLAB and the acquisition assistant with `LUMINOS_APPROVAL_MODE=emulator` and `LUMINOS_APPROVAL_LOCAL_KEY`. Set `LUMINOS_APPROVAL_URL=https://approvals.luminosmicroscopy.com`, `LUMINOS_APPROVAL_RIG_ID`, `LUMINOS_APPROVAL_RIG_KEY` and optionally `LUMINOS_APPROVAL_RIG_NAME` in the same launch environment. For a software-only LabNode rule test, also start the LabNode source build with the emulator mode and local key.
+3. Open **Menu → Almeida → Owner approval · emulator testing** on the rig and choose **Generate pairing code**. Sign into the portal with CILogon and enter the single-use code within five minutes. The binding applies to the running instrument session and covers its assistant conversations and supported LabNode rule requests. The operator can pair again under a new session ID after the current pairing ends.
+4. On Tutorial 3, use **Operate** to prepare a plan that changes `Simulated_Cam`'s stream exposure. Review and approve it under **Pending approvals**. Confirm that the exposure changes in Luminos and that the portal's **History** displays the reported execution outcome.
+5. Use **Close session** in the portal or **End pairing** on the rig when the test is done. This cancels pending proposals and invalidates approvals the rig has yet to claim. After re-pairing, the rig may publish a request that is still waiting again, under the new session. A request the rig has claimed for execution is never published again.
+
+## Decisions at the rig
+
+Approval at the rig always works. Pairing adds the portal as a second place to decide, and the first decision wins. When a request is decided at the rig first, the rig withdraws it with `POST /api/rig/proposals/:id/withdraw` and `{ session_id, digest, reason?, rig_status? }`. `reason` is `decided_at_rig`, `changed`, `unpaired` or `expired`. `rig_status` is a short lowercase word, such as `approved` or `executed`. Older clients send neither. A pending proposal becomes `cancelled` and an unclaimed approval `invalidated`, and the page says why, for example "Decided at the rig (approved). Nothing to do here." When a portal decision arrives after the rig decided, the rig acknowledges it with `{ digest, outcome: "invalidated", reason? }`, where `reason` may also be `not_pending`. The owner's page then says the decision did not count.
+
+The acquisition assistant submits proposals and polls outbound. An optional ntfy message links to the proposal. Sign-in returns the operator to the same proposal and the server verifies ownership before displaying details. A failed notification leaves the request in the portal.
+
+The rig's session view (`GET /api/rig/sessions/:id`) names the paired owner as `owner: { issuer, subject, name, email }` for the Luminos panel. `name` is the display name from sign-in, or `null` for sessions paired before it was stored. `email` appears only when sign-in returned one. Neither decides ownership.
+
+## Review pages
+
+A proposal's headline and change summary use only fields the rig's signature covers, which the rig checks again before acting. The **Signed request** section lists them. For camera and DMD plans, these are the action, its arguments and the instrument revision. For rule changes, they are the device, tool, arguments, the from and to values, run, queue revision, requester and the requester's reason. The portal itself checks the rig, session, experiment and expiry. Titles, summaries, a plan's described current values, risks and the assistant's review reason appear below, under **Assistant's description (not verified by the rig's signature)**.
+
+## Run the tests
+
+Use Node.js 24 and run `npm ci` and `npm test`. The suite covers OIDC with a signed test provider response, ownership, concurrent decisions, expiry, replay, session closure and the actual acquisition assistant service. The assistant test uses the sibling `luminos-private` checkout or `LUMINOS_AGENTD_ROOT`. Test identity requires explicit configuration and a loopback listener.
+
+The opt-in integration test runs the actual MATLAB dispatcher, acquisition assistant, relay and LabNode source with a disposable camera emulator and a software-only rule fixture. Install their dependencies first. Set `LUMINOS_RUN_BENCH_INTEGRATION=1` and run `node --test test/real-bench.test.mjs`. Use `LUMINOS_PRIVATE_REPO`, `MATLAB_EXE`, or `LUMINOS_APPROVAL_TEST_PYTHON` to override local paths. The test needs free loopback ports 3009, 3010 and 49137.
+
+## Deployment preparation
+
+1. Run a single instance on a persistent host behind an HTTPS reverse proxy for `approvals.luminosmicroscopy.com`. Forward the original `Host` and append the client address to `X-Forwarded-For`. Set `APPROVAL_TRUST_PROXY` to the number of proxies that append it, usually 1. With the default of 0 the header is ignored and every request appears to come from the proxy, so all clients would share one rate limit. Do not let the proxy replace the service's `Referrer-Policy: same-origin` with `no-referrer`. Browsers then send `Origin: null` with every form POST, even to the same site, and the service refuses every sign-out, pairing and decision form, because it accepts a POST only with its own origin. Keep the assistant, relay, MATLAB and LabNode APIs within their local or lab network boundaries.
+2. Use `.env.example` to configure the service. The service refuses to start while a credential still holds a template value or an obvious placeholder such as `change-me`. The Dockerfile and `compose.example.yml` provide a container and persistent data volume. After configuring the host, start the container with `docker compose -f compose.example.yml up -d --build`. The container runs as the `node` user and needs write access to its data directory. The sample publishes port 3015 on loopback for the reverse proxy.
+3. Persist the SQLite database and back it up with SQLite's backup facilities so the database and WAL remain consistent. Numbered SQL migrations apply in order at startup. The database holds identity sessions, pairing, proposal details and operational audit history. At startup and every 10 minutes the service deletes expired sign-in attempts and web sessions, forgets expired pairing codes and marks overdue proposals expired.
+4. Each client address may start 10 sign-ins, enter 10 pairing codes and send 30 decisions a minute. Pairing codes and decisions are also limited per signed-in user. An address may fail rig authentication 20 times a minute. Valid rig credentials are not limited. Excess requests receive 429 with `Retry-After`. At most 10,000 sign-ins may be in progress at once; beyond that, `/auth/login` answers 503 rather than storing more.
+5. Verify live sign-in on the HTTPS endpoint before provisioning any rig. Review workstation and LabNode access, secrets and rotation, backups, retention and monitoring for the intended environment.
+
+Only individual built-in emulated camera settings and DMD patterns and supported software-only rule changes are published here, and only while an owner is paired. Everything else, generated MATLAB programs and action sequences included, is decided at the rig. An unavailable portal blocks new execution claims of portal approvals; the rig keeps deciding locally. Review the authority boundaries in `luminos-private/APPROVAL_ARCHITECTURE.md`.

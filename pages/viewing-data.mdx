@@ -1,11 +1,34 @@
-# Viewing Data
+# Viewing and working with data
+
+Each acquisition writes an experiment folder containing camera movies and `output_data.mat`, which records device state and acquisition metadata. Multi-camera recordings use `frames1`, `frames2`, and so on. Analysis jobs may add a `Processing/<job_id>/` folder.
+
+## Load a recording in MATLAB
+
+Run `Extract_Mov` with Luminos on the MATLAB path.
 
 ```matlab
-[mov, avgImg, DeviceData] = Extract_Mov('path/to/data/folder');
+[mov, avgImg, DeviceData] = Extract_Mov('path/to/experiment');
 imagesc(avgImg);
+axis image
 ```
 
-The camera data will be saved to 'frames1.bin', 'frames2.bin' for the second camera etc. 
-All other experimental parameters, including input and output waveforms, DMD patterns, etc. will be present in 'output_data.mat'.
-Note that various class definitions from 'luminos\src\Devices\DAQ\NI_DAQ' need to be present in the MATLAB path in order to 
-properly view and plot the DAQ waveforms.
+`Extract_Mov` returns decoded image data and acquisition metadata from compressed or uncompressed recordings. For direct or partial reads, see `readCompressedMov` and `readCompressedMovFrames` in the repository.
+
+| File | Contents |
+| --- | --- |
+| `frames1.bin`, `frames2.bin` | Uncompressed camera movies. |
+| `frames1.bin.huf`, `.bin.fse` | Losslessly compressed camera movies. |
+| `frames1.bin.chuf`, `.bin.cfse` | Movies compressed with lossy companding. |
+| `output_data.mat` | Device archives and experiment metadata. |
+
+Packed camera files use a `.pak` suffix.
+
+## Compress and archive
+
+**Luminos Compress** is a standalone tool in `src/utils/LuminosCompress` for losslessly compressing existing recordings or expanding them again. It uses the recorder's Huffman and FSE formats. On Windows, run `./build.ps1 -Static -Test` from that folder with Visual Studio 2019 or newer and the C++ desktop workload. The build creates graphical and command-line tools in `dist`. Drag experiment folders onto the graphical tool, select a codec and operation, and start the job.
+
+![The recording compression pipeline](/manual/compression-pipeline.png)
+
+## Explore the live stream
+
+The camera stream offers ROIs, distance and contour tools, color maps, fixed or automatic display limits, histogram equalization, and temporal filters. These display settings do not change the acquired image data. Dragging a recording onto a physical camera's stream loads it into the MATLAB workspace; dropping one on an emulated camera offers it as input to the emulator. Try a browser version in [Try it](/try-it).

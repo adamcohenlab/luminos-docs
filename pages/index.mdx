@@ -1,111 +1,36 @@
-# Luminos: Bi-directional microscopy software
+---
+title: "Luminos: open-source software for bidirectional microscopy"
+---
 
-import Cards from "../components/cards";
+# Luminos: open-source software for bidirectional microscopy
 
-![](/main-image-1-v0.4.png)
-![](/main-image-2-v0.4.png)
+**An open platform for imaging, stimulation, and experiments that respond.**
 
-Luminos is a MATLAB library for **bi-directional microscopy**: simultaneous high-speed imaging and patterned optical stimulation.
+Luminos brings cameras, patterned illumination, stages, DAQs, and analysis together in a configurable microscopy control system. Coordinate high-speed imaging with optical stimulation, build multi-round experiments, and keep the instrument state with your data.
 
-### New features in v0.4 (Updated 2/14/25):
+[Try the interactive demo](/try-it) · [Get started](/getting-started) · [Explore the project timeline](/timeline)
 
-- Improved DMD calibration using AprilTags, select between different patterns and transforms
-- Calibrations fully agnostic to ROI or Binning
-- Rotate or Flip Camera FOV
-- Camera ROI option centered with offset (define midpoint and height/width)
-- Real time pixel brightness histogram and optional histogram equalization
-- Multi-Round acquisition and meta-experiments (for Standard acquisition, Snaps, Waveform only, Hadamard or HiLo)
-- Autofocus using motorized z-stage or xyz-stage
-- Automated setup of z-stacks, multiwell plate acquisitions etc. in GUI, compatible with autosampler
-- ROI brightness plotter support for multiple cameras
-- Distance measurements in live stream and DMD circle drawing in pixels or absolute units (um,mm,cm)
-- Button for aborting running acquisition
-- Toggle for blanking screen during acquisition
-- Flexible trigger setup using non-PFI DO, PFI-DO or CTR
-- New User Manual on Luminos Website
+![The Luminos interface and camera stream on an emulated rig](/manual/simulator-main-tab.png)
 
-### Core features
+## One instrument, many workflows
 
-- Built-in functions for stimulation via DMD, or galvo targeting, and detection via camera or point-scanning (confocal or 2P) techniques
-- Simultaneous use of multiple stimulation and/or imaging modalities
-- Complex experimental protocols, e.g. integration of animal behavior, targeted optogenetic stimulation, voltage imaging, and electrophysiology
-- Maps all stimulation and recording devices to a single spatial and temporal coordinate system with sub-pixel and sub-frame registration accuracy.
-- Saves comprehensive metadata on instrument state with every acquisition
+- **Acquire and stimulate:** synchronize cameras, waveforms, lasers, DMD patterns, stages, and other devices through a common interface.
+- **See and explore:** inspect live streams with ROIs, measurements, display scaling, and histogram equalization; save snapshots and restore sessions.
+- **Automate experiments:** assemble multi-round acquisitions, z-stacks, well scans, autofocus, and structured-illumination workflows.
+- **Move data efficiently:** record with lossless compression, examine the metadata, or compress existing recordings for storage and transfer.
+- **Analyze across a lab:** use LabNode to run analysis on other computers and send results back to an experiment.
+- **Work with an assistant:** ask questions about the rig, inspect data, prepare actions for review, and develop or test workflows on emulators. [Meet the Luminos Assistant](/assistant).
 
-### Architecture
+Luminos combines a MATLAB device and experiment layer, a React interface, and native C++ for high-speed acquisition and synchronization. Its modular device model and user tabs let you adapt the system to your own rig.
 
-- A modular Matlab core that allows for easy integration of arbitrary devices
-- Intuitive and customizable UI written in JavaScript with [React](https://react.dev/)
-- Low-level C++ code for high-speed data streaming and synchronization
+## Start exploring
 
-### Hardware requirements
+The [interactive demo](/try-it) lets you explore a sample rig in your browser. For an installable simulator and your own microscope, see [Getting started](/getting-started) and [Supported hardware](/supported-devices).
 
-See [supported hardware](/supported-devices).
+## Manual
 
-### Demo
+The [manual and guides](/manual) cover installation, devices, the interface, experiments, compression, analysis, and extensions.
 
-<video autoPlay loop controls muted>
-  <source src={"/luminos_demo.mp4"} type="video/mp4" />
-</video>
+## Applications
 
-### User Manual
-<div>
-  <iframe
-    src="/Luminos_Manual_v0.4.pdf"
-    width="100%"
-    height="600px"
-    style={{ border: "none" }}
-  />
-  <div style={{ marginTop: "10px" }}>
-    <a href="/Luminos_Manual_v0.4.pdf" download>
-      📄 Download User Manual (PDF)
-    </a>
-  </div>
-</div>
-
-### Applications
-
-Here are some cool things you can do.
-
-<Cards>
-  <Cards.Block>
-    <Cards.Image
-      src="/opto-dendrites.gif"
-      alt="Simultaneous targeted optogenetic stimulation and high-speed voltage imaging"
-    />
-    <div>
-      Simultaneous targeted optogenetic stimulation and high-speed voltage
-      imaging
-      ([paper](https://www.biorxiv.org/content/10.1101/2023.06.02.543490v1))
-    </div>
-  </Cards.Block>
-  <Cards.Block>
-    <Cards.Image
-      src="/heartbeats.gif"
-      alt="Calcium imaging of the first zebrafish heartbeats"
-    />
-    <div>
-      Calcium imaging of the first zebrafish heartbeats
-      ([paper](https://www.biorxiv.org/content/10.1101/2022.12.06.519309v1))
-    </div>
-  </Cards.Block>
-  <Cards.Block>
-    <Cards.Image
-      src="/OptoNodal.png"
-      alt="Optogenetic patterning of morphogen gradients in zebrafish embryos"
-    />
-    <div>
-      Optogenetic patterning of morphogen gradients in zebrafish embryos
-    </div>
-  </Cards.Block>
-  <Cards.Block>
-    <Cards.Image
-      src="/OPS.png"
-      alt="Optogenetic patterning of morphogen gradients in zebrafish embryos"
-    />
-    <div>
-      Optical pooled screens via targeted photo-tagging of selected cells
-      ([paper](https://doi.org/10.1038/s41592-022-01743-5))
-    </div>
-  </Cards.Block>
-</Cards>
+Luminos supports experiments including [targeted optical stimulation and voltage imaging](https://www.biorxiv.org/content/10.1101/2023.06.02.543490v1), [imaging the first zebrafish heartbeats](https://www.biorxiv.org/content/10.1101/2022.12.06.519309v1), optogenetic patterning, and [optical pooled screens](https://doi.org/10.1038/s41592-022-01743-5).

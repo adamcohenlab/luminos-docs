@@ -1,0 +1,11 @@
+{
+  "experiment": "multiple_snap_scan",
+  "repetitions": 15,
+  "start_round": 1,
+  "clear_scan": true,
+  "scan": [
+    { "device": "Scientifica XYZ", "type": "Linear Scan", "values": { "Start Value": "1250", "End Value": "1800" }, "preview": true },
+    { "device": "Blue LED 470", "type": "Linear Scan", "values": { "Start Value": "0.1", "End Value": "0.5" } },
+    { "device": "Autofocus Bench", "type": "Z Stack (Relative)", "values": { "Below Current Z": "10", "Above Current Z": "10", "Number of Points": "5", "Update Once Every": "1" } }
+  ]
+}

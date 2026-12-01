@@ -1,0 +1,25 @@
+# Manual and guides
+
+Use these guides for the current interface and workflows:
+
+- [Getting started](/getting-started): prerequisites, builds, and tutorial rigs.
+- [Setting up a new rig](/new-rig): configuration and device drivers.
+- [Supported hardware](/supported-devices): cameras, DAQs, stages, patterning, and other devices.
+- [Customize the interface](/customize-ui): configure tabs and add your own.
+- [Viewing and working with data](/viewing-data): recordings, metadata, compression, and the stream.
+- [Luminos Assistant](/assistant): assistant capabilities and operator review.
+
+The earlier [version 0.4 manual](/Luminos_Manual_v0.4.pdf) is available as a historical reference. Its instructions and feature list predate the guides above.
+
+## Prerequisites
+
+| MATLAB toolbox | Typical use |
+| --- | --- |
+| Instrument Control | Interface server and instrument communication. |
+| Data Acquisition and NI-DAQmx support | NI DAQs and devices driven by DAQ lines. |
+| Image Processing | Patterning, snapshots, and image-processing workflows. |
+| Computer Vision | Patterning-device and stage calibration. |
+| Parallel Computing | Optional faster compressed-movie loading. |
+| Optimization, Signal Processing, Statistics and Machine Learning, Curve Fitting | Specific analysis or device workflows. |
+
+Run `Check_Required_Toolboxes` from the repository root to check your installation. Install the vendor driver and SDK for each physical device. The GenICam backend needs a 64-bit GenTL producer; the camera or frame-grabber vendor supplies it.

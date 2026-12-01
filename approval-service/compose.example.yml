@@ -1,0 +1,13 @@
+services:
+  approvals:
+    build: .
+    # Keep this listener local; terminate HTTPS at a separately configured proxy.
+    ports:
+      - "127.0.0.1:3015:3015"
+    env_file:
+      - .env
+    volumes:
+      - approvals-data:/var/lib/luminos-approvals
+    restart: unless-stopped
+volumes:
+  approvals-data:

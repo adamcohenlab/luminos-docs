@@ -1,0 +1,157 @@
+.page {
+  --timeline-ink: #17243c;
+  --timeline-muted: #61708b;
+  --timeline-border: #e2e7f0;
+  --timeline-card: #ffffff;
+  --timeline-soft: #f5f7fb;
+  --timeline-line: #d8deeb;
+  --timeline-accent: #7654dc;
+  --timeline-accent-soft: #ede9ff;
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 2.8rem 0 5rem;
+  color: var(--timeline-ink);
+}
+
+.hero { max-width: 760px; padding-bottom: 2rem; }
+.page .eyebrow {
+  margin: 0 0 .8rem;
+  color: var(--timeline-accent);
+  font-size: .875rem;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.page .hero h1 {
+  margin: 0;
+  color: var(--timeline-ink);
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -.045em;
+}
+.page .intro {
+  max-width: 680px;
+  margin: 1.2rem 0 .8rem;
+  color: var(--timeline-muted);
+  font-size: 1.1rem;
+  line-height: 1.65;
+}
+.page .context { margin: 0; color: var(--timeline-muted); font-size: .875rem; line-height: 1.6; }
+.yearNav {
+  position: sticky;
+  top: calc(var(--nextra-navbar-height, 64px) - 1px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  overflow-x: auto;
+  margin: 0 0 2.5rem;
+  padding: .8rem 0;
+  border-bottom: 1px solid var(--timeline-border);
+  background: var(--timeline-card);
+  scrollbar-width: thin;
+}
+.yearNav span { flex: none; padding-right: .55rem; color: var(--timeline-muted); font-size: .875rem; }
+.yearNav a {
+  flex: none;
+  padding: .4rem .7rem;
+  border-radius: 7px;
+  color: var(--timeline-ink);
+  font-size: .9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.yearNav a:hover, .yearNav a:focus-visible { background: var(--timeline-accent-soft); color: var(--timeline-accent); }
+.year { scroll-margin-top: 9.5rem; }
+.year + .year { margin-top: 2rem; }
+.yearHeading { display: flex; align-items: baseline; gap: .9rem; margin-bottom: 1.2rem; }
+.page .yearHeading h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--timeline-ink);
+  font-size: 1.9rem;
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.yearHeading span { color: var(--timeline-muted); font-size: .875rem; }
+.months, .cards { padding: 0; margin: 0; list-style: none; }
+.month {
+  display: grid;
+  grid-template-columns: 110px 34px minmax(0, 1fr);
+  column-gap: .75rem;
+  align-items: stretch;
+  margin: 0;
+}
+.date { padding-top: .8rem; color: var(--timeline-accent); font-weight: 700; text-align: right; }
+.date time { display: block; line-height: 1.2; }
+.date span { display: block; margin-top: .25rem; color: var(--timeline-muted); font-size: .8rem; font-weight: 500; }
+.rail { position: relative; display: flex; justify-content: center; }
+.rail::before {
+  position: absolute;
+  top: 1.05rem;
+  bottom: -1.05rem;
+  left: 50%;
+  width: 2px;
+  content: "";
+  background: repeating-linear-gradient(to bottom, var(--timeline-line) 0 5px, transparent 5px 10px);
+  transform: translateX(-50%);
+}
+.month:last-child .rail::before { bottom: 1.1rem; }
+.rail span {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: .92rem;
+  border: 4px solid var(--timeline-accent-soft);
+  border-radius: 50%;
+  background: var(--timeline-accent);
+  box-shadow: 0 0 0 3px var(--timeline-card);
+}
+.cards { display: grid; gap: .6rem; min-width: 0; padding-bottom: 1.7rem; }
+.card {
+  min-width: 0;
+  padding: .95rem 1.15rem 1rem;
+  border: 1px solid var(--timeline-border);
+  border-radius: 11px;
+  background: var(--timeline-card);
+  box-shadow: 0 4px 15px rgba(33, 45, 75, .055);
+}
+.page .card h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--timeline-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.page .card p { margin: .35rem 0 0; color: var(--timeline-muted); font-size: .95rem; line-height: 1.55; }
+.footer { margin: 2rem 0 0 168px; padding-top: 1.5rem; border-top: 1px solid var(--timeline-border); color: var(--timeline-muted); }
+.footer a { color: var(--timeline-accent); text-decoration: underline; text-underline-offset: 3px; }
+
+:global(html.dark) .page {
+  --timeline-ink: #edf1fb;
+  --timeline-muted: #aab8cd;
+  --timeline-border: #354158;
+  --timeline-card: #111827;
+  --timeline-soft: #1a2435;
+  --timeline-line: #4a556a;
+  --timeline-accent: #bdabff;
+  --timeline-accent-soft: #382e60;
+}
+
+@media (max-width: 600px) {
+  .page { padding: 2rem 0 3rem; }
+  .page .intro { font-size: 1rem; }
+  .yearNav { gap: .1rem; margin-bottom: 2rem; }
+  .yearNav a { padding: .45rem .55rem; }
+  .month { grid-template-columns: 66px 22px minmax(0, 1fr); column-gap: .4rem; }
+  .date { font-size: .8rem; }
+  .date span { font-size: .75rem; }
+  .rail span { width: 14px; height: 14px; }
+  .card { padding: .85rem .9rem; }
+  .page .card p { font-size: .9rem; }
+  .footer { margin-left: 0; }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "luminos-approval-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/main.mjs",
+    "tutorial-demo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.tutorial-demo scripts/tutorial-demo.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "openid-client": "6.9.1"
+  }
+}

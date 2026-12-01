@@ -8,9 +8,22 @@
 
 #### Cameras
 
-- DCAM: [Hamamatsu](https://www.hamamatsu.com/eu/en/product/cameras.html) CMOS camears. Tested with Orca Flash 4.0 V2 and Orca Fusion.
-- Teledyne Kinetix (https://www.teledynevisionsolutions.com/products/kinetix/?model=01-KINETIX-M-C)
-- ANDOR CCD camera (limited support)
+The camera table follows the Luminos manual. Models marked **Tested** have run on lab rigs. For inferred compatibility, verify camera controls, pixel formats, triggers and recording on your rig.
+
+| Camera | Driver or producer | Compatibility |
+| --- | --- | --- |
+| Hamamatsu ORCA-Flash4.0 | DCAM-API 4 | **Tested** |
+| Hamamatsu ORCA-Fusion | DCAM-API 4 | **Tested** |
+| Other DCAM-API 4 cameras | DCAM-API 4 | Inferred |
+| Teledyne Photometrics Kinetix and Kinetix 22 | PVCAM | **Tested** |
+| Teledyne Photometrics Prime BSI and other PVCAM cameras | PVCAM | Inferred |
+| Andor iXon, iXon Ultra, iKon, Newton, Luca and Clara | Andor SDK2 | Inferred |
+| Andor Zyla, Sona, Marana and Neo | Require Andor SDK3 | A compatible GenTL producer may provide a route through the GenICam backend. |
+| Teledyne FLIR (Point Grey) Grasshopper3 and Blackfly S | 64-bit Spinnaker GenTL producer and profile | **Tested** |
+| Tucsen Libra 3405UM (USB) | 64-bit Tucsen USB GenTL producer and profile | **Tested** |
+| Tucsen Libra 5514 Pro (CoaXPress over fiber) | 64-bit frame-grabber GenTL producer and Tucsen CoaXPress profile | **Tested** |
+| Tucsen Libra 5505 and Libra 16 | 64-bit GenTL producer and Tucsen profile | Inferred |
+| Other GenICam cameras | 64-bit GenTL producer and generic profile | Inferred |
 
 #### DAQs
 
@@ -21,12 +34,9 @@
 - ALP 4.1, 4.2, and 4.3: [Vialux](https://www.vialux.de/en/v-modules.html) DMDs. Tested with the Vialux V-7000.
 - Texas Instruments DMDs. Tested with the DLP LightCrafter 4500.
 
-#### Galvos (Experimental)
+#### Galvos
 
-> Galvo support is an experimental feature and still under development.
-
-- It should work with any galvo that hooks up to a DAQ by feeding x and y positions to two analog input ports
-  and sending x and y waveforms via analog output ports. Tested with the Cambridge Technology 6215H galvos, and the Thorlabs GVS galvos.
+- Luminos drives X and Y waveforms on DAQ analog outputs and reads position feedback on two analog inputs. Tested with Cambridge Technology 6215H and Thorlabs GVS galvos.
 
 #### Light sources
 
@@ -71,3 +81,14 @@
 #### Analog data readout
 
 - Device connected to DAQ AI port, e.g. thermocouples, piezos, photodiodes like Thorlabs DET series
+
+#### Patch clamp
+
+- Molecular Devices MultiClamp 700B through the MultiClamp Commander SDK. Luminos configures amplifier channels and records telemetry. The connection sequence has been verified on hardware.
+
+#### Behavior
+
+- Treadmills with quadrature encoders. An NI DAQ counter reads the encoder's A and B channels to track position and velocity.
+- Reward valves controlled through a DAQ digital line.
+- Visual stimulus presentation through Psychtoolbox (PsychTB).
+- ViRMEn virtual reality through a TCP connection.

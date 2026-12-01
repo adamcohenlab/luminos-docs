@@ -15,7 +15,7 @@ const config: DocsThemeConfig = {
     <>
       <meta
         name="description"
-        content="Luminos is a MATLAB library for bi-directional microscopy: simultaneous high-speed imaging and patterned optical stimulation."
+        content="Luminos is an open microscopy platform for synchronized imaging, optical stimulation, experiment automation, and analysis."
       />
     </>
   ),

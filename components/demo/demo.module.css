@@ -1,0 +1,47 @@
+.demo {
+  margin: 2rem 0;
+  border: 1px solid #34435a;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  color: #e8eef9;
+  font: 14px/1.45 system-ui, sans-serif;
+  box-shadow: 0 16px 40px #0f172a30;
+}
+.demo * { box-sizing: border-box; }
+.demo [hidden] { display: none !important; }
+.snapshotIntro { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .9rem 1rem; background: #111827; }
+.snapshotIntro strong, .snapshotIntro span { display: block; }.snapshotIntro strong { color: #fff; }.snapshotIntro span { color: #aebbd0; font-size: .8rem; }
+.snapshotFrame { display: block; border: 0; width: 100%; height: min(80vh, 820px); min-height: 560px; background: #111827; }
+.streamOverlay { position: fixed; z-index: 1000; inset: 0; display: flex; justify-content: center; align-items: center; padding: 1rem; background: #000c; }
+.streamDialog { width: min(1100px, 100%); max-height: 94vh; overflow: auto; border: 1px solid #687180; border-radius: 5px; background: #151515; box-shadow: 0 15px 45px #000a; }
+.streamDialogHeader { display: flex; justify-content: space-between; align-items: center; padding: .45rem .7rem; background: #282828; color: #eee; }
+.streamDialogHeader button { border: 0; background: transparent; color: white; font-size: 1.4rem; line-height: 1; }
+.demo button { cursor: pointer; }
+.streamActions button { color: #e9f2ff; border: 1px solid #52647b; background: #35445b; border-radius: 6px; padding: .4rem .65rem; }
+.streamActions button:hover { background: #48617b; }
+.hint { color: #b0c1d4; font-size: .8rem; margin: .6rem 0; }
+.imageArea { position: relative; background: #050b13; overflow: hidden; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.stream { background: #111a28; border: 1px solid #42546a; border-radius: 8px; overflow: hidden; outline-offset: 2px; }
+.stream:focus { outline: 2px solid #68dbef; }
+.streamTitle { display: flex; gap: 1rem; justify-content: space-between; padding: .65rem .8rem; background: #27374a; }
+.streamTitle span { color: #b3c3d8; font-size: .8rem; }
+.streamBody { display: grid; grid-template-columns: minmax(0, 1fr) 52px; background: #070a0f; }
+.imageArea canvas { display: block; width: 100%; aspect-ratio: 16/9; }
+.sourceVideo { display: none; }
+.scale { display: flex; flex-direction: column; text-align: center; color: #cdd9e7; font-size: .7rem; padding: .4rem .2rem; }
+.scale div { flex: 1; min-height: 55px; margin: .3rem auto; width: 18px; background: linear-gradient(white, #000); border: 1px solid #718096; }
+.scale [data-colormap="1"] { background: linear-gradient(#000, white); }
+.scale [data-colormap="2"] { background: linear-gradient(white, #ffff00, #ff0000, #000); }
+.scale [data-colormap="3"] { background: linear-gradient(#800000, red, yellow, cyan, blue, #000080); }
+.scale small { font-size: .65rem; }
+.streamActions { padding: .65rem .8rem 0; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.streamActions span { color: #bacbda; font-size: .75rem; }
+.stream > .hint { padding: 0 .8rem; }
+.streamMenu { position: absolute; z-index: 2; display: grid; width: min(280px, 95%); max-height: 90%; overflow-y: auto; background: rgb(28,28,32); padding: 4px; border: 1px solid rgb(150,150,160); font: 12px/1.25 monospace; }
+.streamMenu button { display: flex; justify-content: space-between; gap: 1rem; text-align: left; color: rgb(232,232,232); background: transparent; padding: 4px 6px; border: 0; border-radius: 0; }
+.streamMenu button:hover, .streamMenu button:focus { background: rgb(62,68,86); }.streamMenu button span:last-child { color: rgb(190,200,215); white-space: nowrap; }.streamMenu .streamMenuChild { padding-left: 18px; }
+@media (max-width: 700px) {
+  .streamTitle { flex-direction: column; gap: .2rem; }
+}

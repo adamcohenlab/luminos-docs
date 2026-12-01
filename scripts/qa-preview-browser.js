@@ -1,0 +1,44 @@
+(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  let frame;
+  for (let i = 0; i < 100; i++) { frame = document.querySelector('iframe[title="Interactive Luminos interface snapshot"]'); if (frame?.contentDocument?.querySelector('[data-luminos-tab-label]')) break; await sleep(100); }
+  assert(frame?.contentDocument, 'Snapshot did not load');
+  const d = frame.contentDocument;
+  const tab = (name) => d.querySelector(`[data-luminos-tab-label="${name}"]`);
+  assert(d.querySelectorAll('[data-luminos-tab-label]').length >= 9, 'Missing Luminos tabs');
+  d.querySelector('[data-ls-view="settings"]').click();
+  const settings = d.getElementById('ls-settings-view');
+  assert(settings.style.display !== 'none' && settings.querySelectorAll('.ls-devices section').length === 16, 'Device settings are incomplete');
+  d.querySelector('[data-ls-view="interface"]').click();
+  const compression = Array.from(d.querySelectorAll('select')).find((select) => Array.from(select.options).some((option) => option.textContent.includes('Finite State Entropy')));
+  assert(compression && getComputedStyle(compression).pointerEvents !== 'none', 'Compression dropdown is unavailable');
+  tab('MultiRoundImaging').click(); await sleep(100);
+  const multiround = d.querySelector('[data-luminos-tab="MultiRoundImaging"]');
+  assert(multiround.style.display === 'flex' && multiround.textContent.includes('Z Stack') && multiround.textContent.includes('Scientifica'), 'Scan setup did not appear');
+  tab('Main').click(); await sleep(100);
+  const dropdown = d.querySelector('button[data-demo-options]'); dropdown.click(); await sleep(100);
+  assert(d.querySelector('.demo-dropdown [role="option"]'), 'Captured dropdown does not open');
+  d.querySelector('.demo-dropdown [role="option"]').click();
+  d.querySelector('[data-demo-menu] button[aria-haspopup="menu"]').click();
+  const assistant = Array.from(d.querySelectorAll('[data-demo-menu] [role="menuitem"]')).find((item) => item.textContent.trim().startsWith('Assistant'));
+  assert(assistant && !assistant.parentElement.hidden, 'The Luminos menu did not open');
+  assistant.click(); await sleep(100);
+  const panel = d.querySelector('.demo-assistant');
+  assert(panel && !panel.hidden && panel.textContent.includes('acquisitions'), 'Assistant example did not open');
+  panel.querySelector('[data-demo-history]').click();
+  assert(!panel.querySelector('.demo-history').hidden && panel.querySelectorAll('.demo-history button').length >= 3, 'Example history unavailable');
+  panel.querySelector('.demo-history button:nth-child(2)').click();
+  assert(panel.textContent.includes('What devices are on this rig'), 'Example conversation did not load');
+  d.getElementById('demo-open-stream').click(); await sleep(500);
+  const stream = document.querySelector('[role="dialog"][aria-label="Example camera stream"]');
+  assert(stream, 'Stream did not open');
+  const image = stream.querySelector('canvas'); assert(image, 'Stream image missing');
+  image.parentElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 400 })); await sleep(100);
+  const menu = stream.querySelector('[aria-label="Camera stream settings"]');
+  assert(menu && menu.textContent.includes('Equalization'), 'Stream menu missing');
+  Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.includes('Colormap')).click();
+  await sleep(100);
+  assert(menu.textContent.includes('Grey inverted'), 'Stream menu choices unavailable');
+  return { tabs: d.querySelectorAll('[data-luminos-tab-label]').length, compressionChoices: compression.options.length, scanText: multiround.textContent.includes('Z Stack'), assistant: true, streamMenu: true };
+})()

@@ -1,0 +1,32 @@
+# Luminos Assistant
+
+The Luminos Assistant helps an operator understand and work with a microscope through conversation. It can inspect the rig and its recent events, consult the manual and local knowledge, examine images, prepare experiments, and help develop new workflows. You remain in control of consequential instrument actions.
+
+## What can it help with?
+
+- Inspect rig devices and camera or stage settings. Review errors and search rig notes and the manual.
+- Prepare acquisitions, stage moves, illumination, waveforms and sequences for review.
+- Show images and plots on a shared board. Mark regions and use snapshots to preserve context.
+- Set up guards to monitor a run, notify the operator or carry out an approved response.
+- Draft and test experiment, analysis, waveform and DMD functions on an emulated rig.
+- Exchange observations across acquisition and analysis computers through LabNode.
+
+Chat and voice interaction are supported. The exact capabilities available depend on the selected mode, device configuration, model provider, and connected services.
+
+## Human review and instrument checks
+
+The assistant uses structured tools to prepare actions. A plan describes the requested action, affected devices, warnings, and the rig state it was prepared against. Hardware actions require operator approval, and the rig checks relevant state again before carrying them out. Abort and light-off operations remain available to stop a running operation.
+
+Generated programs and experiment functions can have broader authority than individually prepared built-in actions. Review and test generated code before using it with real hardware.
+
+## Institutional sign-in and remote approvals
+
+Operators sign in to the Luminos approval portal with their institutional account through CILogon. They pair a running Luminos session with their account and can then approve or reject eligible assistant plans and LabNode rule proposals from a phone or computer. The portal shows what each request would change and records the operator's decision and the outcome reported by the rig. [CILogon institutional sign-in](https://www.cilogon.org/oidc)
+
+![Architecture of the Luminos assistant, instrument control, and LabNode](/assistant/image1.png)
+
+The assistant works alongside deterministic acquisition and feedback code. The diagram illustrates the design and evaluation setup.
+
+## Try it
+
+The [browser demo](/try-it) shows an example assistant panel and instrument controls. For the actual assistant, setup and mode details, see `src/assistant/README.md` in the repository.
