@@ -30,16 +30,29 @@ export function rigNote(p) {
   }
 }
 
-export function layout(titleText, content, who) {
+// section "exchange" brands the page as the lab exchange and shows its links.
+// who.exchange ({ member, admin, pending }) is set by the server for signed-in users.
+export function layout(titleText, content, who, section = "approvals") {
+  const exchange = section === "exchange";
+  const signOut = who ? `<form action="/auth/logout" method="post">${csrf(who)}<button class="link">Sign out</button></form>` : "";
+  const links = !who ? "" : exchange && !who.exchange?.member ? `<a href="/">Approvals</a>` : exchange
+    ? `<a href="/exchange">Catalog</a><a href="/exchange/publish">Publish</a><a href="/exchange/mine">My packages</a><a href="/exchange/profile">Profile</a>${
+      who.exchange?.admin ? `<a href="/exchange/review">Review${who.exchange.pending ? ` (${who.exchange.pending})` : ""}</a>` : ""}<a href="/">Approvals</a>`
+    : `<a href="/">My sessions</a><a href="/history">History</a>${who.exchange?.member ? `<a href="/exchange">Exchange</a>` : ""}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>${e(titleText)} · Luminos Approvals</title><link rel="stylesheet" href="/style.css"></head><body>
-    <header><a class="brand" href="/">Luminos <span>Approvals</span></a>
-      ${who ? `<nav><a href="/">My sessions</a><a href="/history">History</a><form action="/auth/logout" method="post">${csrf(who)}<button class="link">Sign out</button></form></nav>` : ""}
+    <title>${e(titleText)} · Luminos ${exchange ? "Exchange" : "Approvals"}</title><link rel="stylesheet" href="/style.css"></head><body>
+    <header><a class="brand" href="${exchange ? "/exchange" : "/"}">Luminos <span>${exchange ? "Exchange" : "Approvals"}</span></a>
+      ${who ? `<nav>${links}${signOut}</nav>` : ""}
     </header><main>${content}</main></body></html>`;
 }
 
 export function login(returnTo = "/") {
   const signIn = returnTo === "/" ? "/auth/login" : "/auth/login?return_to=" + encodeURIComponent(returnTo);
+  if (returnTo.startsWith("/exchange")) {
+    return layout("Sign in", `<div class="intro"><p class="eyebrow">Lab exchange</p><h1>User tabs and devices from the lab.</h1>
+      <p>Sign in through your institution to browse, download and publish the tabs, devices and scripts lab members built for their rigs.</p>
+      <a class="button" href="${e(signIn)}">Sign in with CILogon</a></div>`, null, "exchange");
+  }
   return layout("Sign in", `<div class="intro"><p class="eyebrow">Operator approvals</p><h1>Review your experiments, wherever you are.</h1>
     <p>Sign in through your institution to see sessions you have paired with Luminos and review their pending actions.</p>
     <a class="button" href="${e(signIn)}">Sign in with CILogon</a></div>`, null);
@@ -127,6 +140,7 @@ export function history(who, proposals) {
     ${done.length ? `<div class="list">${done.map(proposalCard).join("")}</div>` : "<p class='empty'>There is no history yet.</p>"}`, who);
 }
 
-export function errorPage(status, message, who) {
-  return layout("Request unavailable", `<h1>${e(status === 404 ? "Not found" : "Request unavailable")}</h1><p>${e(message)}</p><p><a href="/">Return to approvals</a></p>`, who);
+export function errorPage(status, message, who, section = "approvals") {
+  const home = section === "exchange" ? `<a href="/exchange">Return to the exchange</a>` : `<a href="/">Return to approvals</a>`;
+  return layout("Request unavailable", `<h1>${e(status === 404 ? "Not found" : "Request unavailable")}</h1><p>${e(message)}</p><p>${home}</p>`, who, section);
 }

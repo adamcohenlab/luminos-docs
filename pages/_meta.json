@@ -9,6 +9,12 @@
   "new-rig": "Setting up a New Rig",
   "customize-ui": "Customize the User Interface",
   "viewing-data": "Viewing the data",
+  "exchange": "Sharing tabs and devices",
+  "exchange-link": {
+    "title": "Exchange",
+    "type": "page",
+    "href": "https://approvals.luminosmicroscopy.com/exchange"
+  },
   "approvals": {
     "title": "Sign in",
     "type": "page",

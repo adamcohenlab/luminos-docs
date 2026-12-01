@@ -145,7 +145,7 @@ test("a database from before owner names upgrades, and its owner has a null name
     VALUES('session_from_before_004','${rig}','run_before_004','Old rig','https://cilogon.org','alice','active',0,0)`);
   old.close();
   const store = new Store(file);
-  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 6);
   assert.deepEqual(store.rigSession(rig, "session_from_before_004").owner, { issuer: "https://cilogon.org", subject: "alice", name: null });
   store.close();
 });
@@ -292,7 +292,7 @@ test("a version 4 database upgrades with its sessions, proposals and references 
   old.close();
   const store = new Store(file);
   try {
-    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
+    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 6);
     assert.equal(store.db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
     const kept = store.userProposal(alice, "apr_" + "d".repeat(32));
     assert.deepEqual([kept.status, kept.decision_id, kept.claimed_at, kept.withdraw_reason, kept.ack_reason], ["approved", "dec_old", 5, null, null]);

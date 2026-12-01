@@ -49,7 +49,7 @@ export class Store {
     this.db.exec("PRAGMA journal_mode = WAL;");
     const version = this.db.prepare("PRAGMA user_version").get().user_version;
     const migrations = ["001_initial.sql", "002_experiment_sessions.sql", "003_sign_in_return.sql", "004_owner_name_and_cleanup.sql",
-      "005_repairing_and_rig_reasons.sql"];
+      "005_repairing_and_rig_reasons.sql", "006_exchange.sql"];
     if (version > migrations.length) throw new Error("Database schema is newer than this service.");
     // Rebuilding a table (005) needs foreign keys off, and SQLite ignores the
     // setting inside a transaction, so it is set here and every migration is
@@ -78,15 +78,17 @@ export class Store {
     identity(who);
     const token = secret(), csrf = secret(), now = this.now();
     if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Refusal(401, "Authentication expired.");
-    this.db.prepare("INSERT INTO web_sessions(token_hash,issuer,subject,display_name,csrf,created_at,expires_at,email) VALUES(?,?,?,?,?,?,?,?)").run(
-      hash(token), who.issuer, who.subject, displayName(who), csrf, now, expiresAt, email(who)
+    const provider = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+    this.db.prepare("INSERT INTO web_sessions(token_hash,issuer,subject,display_name,csrf,created_at,expires_at,email,idp,idp_name) VALUES(?,?,?,?,?,?,?,?,?,?)").run(
+      hash(token), who.issuer, who.subject, displayName(who), csrf, now, expiresAt, email(who), provider(who.idp, 500), provider(who.idp_name, 200)
     );
     return { token, csrf };
   }
   webSession(token) {
     if (typeof token !== "string" || !token) return null;
     const row = this.db.prepare("SELECT * FROM web_sessions WHERE token_hash = ? AND expires_at > ?").get(hash(token), this.now());
-    return row ? { issuer: row.issuer, subject: row.subject, name: row.display_name, email: row.email ?? null, csrf: row.csrf, expires: row.expires_at } : null;
+    return row ? { issuer: row.issuer, subject: row.subject, name: row.display_name, email: row.email ?? null, idp: row.idp ?? null,
+      idp_name: row.idp_name ?? null, csrf: row.csrf, expires: row.expires_at } : null;
   }
   deleteWebSession(token) {
     if (token) this.db.prepare("DELETE FROM web_sessions WHERE token_hash = ?").run(hash(token));

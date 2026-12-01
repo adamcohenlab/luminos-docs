@@ -1,27 +1,37 @@
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import * as oidc from "openid-client";
 import { hash, same } from "./canonical.mjs";
+import { Exchange } from "./exchange.mjs";
+import * as exchangeViews from "./exchangeViews.mjs";
 import { RateLimiter, clientAddress } from "./limits.mjs";
+import { LIMITS as PACKAGE_LIMITS } from "./packages.mjs";
 import { Refusal, Store } from "./store.mjs";
 import * as views from "./views.mjs";
 
 const SESSION_COOKIE = "__Host-luminos";
 const AUTH_COOKIE = "__Host-luminos-auth";
 const LIMIT = 256 * 1024;
-// Per client address; pairing and decisions also per signed-in user. rigFailure
-// counts only failed rig credential checks. createApp's options.limits overrides these.
+// Per client address; pairing, decisions, uploads and downloads also per
+// signed-in user. rigFailure counts only failed rig credential checks.
+// createApp's options.limits overrides these.
 export const DEFAULT_LIMITS = {
   login: { limit: 10, windowMs: 60_000 },
   pair: { limit: 10, windowMs: 60_000 },
   decision: { limit: 30, windowMs: 60_000 },
   rigFailure: { limit: 20, windowMs: 60_000 },
+  upload: { limit: 30, windowMs: 60 * 60_000 },
+  download: { limit: 60, windowMs: 60_000 },
 };
 const CLEANUP_INTERVAL_MS = 10 * 60_000;
 const css = readFileSync(new URL("../public/style.css", import.meta.url));
 const isApi = (path) => path.startsWith("/api/") || path.startsWith("/__test/");
+const isExchange = (path) => path === "/exchange" || path.startsWith("/exchange/");
 const proposalPage = /^\/proposals\/(apr_[a-f0-9]{32})$/;
-const signInReturn = (path) => path === "/history" || proposalPage.test(path) ? path : "/";
+const exchangePage = /^\/exchange(?:\/[A-Za-z0-9_.\/-]{1,150})?$/;
+const signInReturn = (path) => path === "/history" || proposalPage.test(path) || exchangePage.test(path) ? path : "/";
+const versionRoute = /^\/exchange\/versions\/(pkv_[a-f0-9]{32})(?:\/(edit|preview|download|submit|review|withdraw|delete))?$/;
+const packageRoute = /^\/exchange\/packages\/([a-z][a-z0-9-]{2,59})$/;
 
 function cookies(header) {
   const result = Object.create(null);
@@ -37,15 +47,32 @@ function cookies(header) {
 function cookie(name, value, secure, maxAge) {
   return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
-async function body(req) {
+async function read(req, limit) {
+  if (Number(req.headers["content-length"]) > limit) throw new Refusal(413, "Request is too large.");
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > LIMIT) throw new Refusal(413, "Request is too large.");
+    if (size > limit) throw new Refusal(413, "Request is too large.");
     chunks.push(chunk);
   }
-  const text = Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+// File uploads to the exchange. Values are strings or Files (FormData).
+async function multipart(req, limit) {
+  const type = String(req.headers["content-type"] || "");
+  if (!/^multipart\/form-data;\s*boundary=/i.test(type)) throw new Refusal(415, "Unsupported content type.");
+  const data = await read(req, limit);
+  try { return await new Response(data, { headers: { "content-type": type } }).formData(); }
+  catch { throw new Refusal(400, "The upload could not be read."); }
+}
+async function uploadedFile(form, name) {
+  const values = form.getAll(name);
+  if (values.length !== 1 || typeof values[0] === "string" || !values[0].size) throw new Refusal(400, "Choose one file to upload.");
+  return Buffer.from(await values[0].arrayBuffer());
+}
+async function body(req) {
+  const text = (await read(req, LIMIT)).toString("utf8");
   const type = String(req.headers["content-type"] || "").split(";")[0];
   if (type === "application/json") {
     let value;
@@ -71,7 +98,8 @@ function headers(res, config) {
   // even a same-origin one, and the Origin check below refuses them all.
   // "same-origin" sends the real Origin to the portal and no Referer elsewhere.
   res.setHeader("Referrer-Policy", "same-origin");
-  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   if (!config.test) res.setHeader("Strict-Transport-Security", "max-age=31536000");
 }
 function send(res, status, data, type = "application/json; charset=utf-8") {
@@ -84,6 +112,7 @@ function redirect(res, target) { res.writeHead(303, { Location: target }); res.e
 // cleanupIntervalMs (how often expired rows are removed while the server listens).
 export function createApp(config, options = {}) {
   const store = options.store || new Store(config.database, undefined, { maxAuthTransactions: options.maxAuthTransactions });
+  const exchange = config.exchange?.enabled ? new Exchange(store, config.exchange) : null;
   const rigHashes = Object.fromEntries(Object.entries(config.rigs).map(([rig, value]) => [rig, hash(value)]));
   const secure = !config.test;
   const sessionCookieName = secure ? SESSION_COOKIE : "luminos-test-session";
@@ -113,6 +142,76 @@ export function createApp(config, options = {}) {
     }
     return oidcConfiguration;
   };
+  const html = (res, content, status = 200) => send(res, status, content, "text/html; charset=utf-8");
+  const stream = (res, path, head) => {
+    res.writeHead(200, head);
+    createReadStream(path).on("error", () => res.destroy()).pipe(res);
+  };
+  // The lab exchange. Every route needs a signed-in member; forms use the same
+  // Origin and CSRF checks as the approval forms.
+  const exchangeRoute = async (req, res, { path, method, who, address, target }) => {
+    if (!exchange) return html(res, exchangeViews.disabledPage(who), 404);
+    if (!exchange.access(who).member) return html(res, exchangeViews.notMemberPage(who), 403);
+    const version = versionRoute.exec(path), pkg = packageRoute.exec(path);
+    if (method === "GET") {
+      if (path === "/exchange") return html(res, exchangeViews.catalog(who, exchange.catalog(who)));
+      if (path === "/exchange/publish") return html(res, exchangeViews.publishPage(who));
+      if (path === "/exchange/mine") return html(res, exchangeViews.minePage(who, exchange.mine(who)));
+      if (path === "/exchange/review") return html(res, exchangeViews.reviewPage(who, exchange.queue(who)));
+      if (path === "/exchange/profile") return html(res, exchangeViews.profilePage(who, exchange.profile(who), target.searchParams.get("saved") === "1"));
+      if (pkg) return html(res, exchangeViews.packagePage(who, exchange.package(who, pkg[1])));
+      if (version && !version[2]) {
+        const v = exchange.version(who, version[1]);
+        return html(res, exchangeViews.packagePage(who, exchange.package(who, v.package_id, v.public_id)));
+      }
+      if (version?.[2] === "edit") {
+        const v = exchange.manage(who, version[1]);
+        if (v.status !== "draft" && v.status !== "rejected") return redirect(res, "/exchange/versions/" + v.public_id);
+        return html(res, exchangeViews.editPage(who, v, target.searchParams.get("saved") === "1"));
+      }
+      if (version?.[2] === "download") {
+        throttle(limits.download, address, userKey(who));
+        const file = exchange.download(who, version[1]);
+        return stream(res, file.path, { "Content-Type": "application/zip", "Content-Length": String(file.size),
+          "Content-Disposition": `attachment; filename="${file.filename}"` });
+      }
+      if (version?.[2] === "preview") {
+        const image = exchange.preview(who, version[1]);
+        return stream(res, image.path, { "Content-Type": image.type, "Content-Disposition": "inline" });
+      }
+      throw new Refusal(404, "Not found.");
+    }
+    if (method !== "POST") throw new Refusal(404, "Not found.");
+    if (req.headers.origin !== config.base) throw new Refusal(403, "Invalid request origin.");
+    const upload = path === "/exchange/publish" || version?.[2] === "preview";
+    if (upload) throttle(limits.upload, address, userKey(who));
+    const data = upload
+      ? await multipart(req, (path === "/exchange/publish" ? PACKAGE_LIMITS.archiveBytes : PACKAGE_LIMITS.previewBytes) + 64 * 1024)
+      : await body(req);
+    if (!same(req.headers["x-csrf-token"] || (upload ? data.get("csrf") : data.csrf), who.csrf)) throw new Refusal(403, "Invalid request token.");
+    if (path === "/exchange/publish") {
+      const added = exchange.upload(who, await uploadedFile(data, "archive"));
+      return redirect(res, `/exchange/versions/${added.public_id}/edit`);
+    }
+    if (path === "/exchange/profile") {
+      exchange.saveProfile(who, data);
+      return redirect(res, "/exchange/profile?saved=1");
+    }
+    if (!version || !version[2]) throw new Refusal(404, "Not found.");
+    const id = version[1], page = "/exchange/versions/" + id;
+    switch (version[2]) {
+      case "preview": exchange.setPreview(who, id, await uploadedFile(data, "preview")); return redirect(res, page);
+      case "edit":
+        exchange.edit(who, id, data);
+        if (data.action === "submit") exchange.submit(who, id);
+        return redirect(res, data.action === "submit" ? page : page + "/edit?saved=1");
+      case "submit": exchange.submit(who, id); return redirect(res, page);
+      case "review": exchange.review(who, id, data.decision, data.sha256, data.note); return redirect(res, "/exchange/review");
+      case "withdraw": exchange.withdraw(who, id); return redirect(res, page);
+      case "delete": exchange.deleteDraft(who, id); return redirect(res, "/exchange/mine");
+      default: throw new Refusal(404, "Not found.");
+    }
+  };
   const handle = async (req, res) => {
     headers(res, config);
     if (typeof req.url !== "string" || !req.url.startsWith("/") || req.url.startsWith("//")) {
@@ -131,6 +230,10 @@ export function createApp(config, options = {}) {
       }
       const jar = cookies(req.headers.cookie);
       who = store.webSession(jar[sessionCookieName]);
+      if (who && exchange) {
+        const access = exchange.access(who);
+        who.exchange = { ...access, pending: access.admin ? exchange.pendingCount() : 0 };
+      }
 
       if (method === "GET" && path === "/style.css") return send(res, 200, css, "text/css; charset=utf-8");
       if (method === "GET" && path === "/auth/login") {
@@ -166,8 +269,19 @@ export function createApp(config, options = {}) {
             typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
           throw new Refusal(401, "The identity response was invalid or expired.");
         }
+        // CILogon names the institution that vouched for the user (idp); the
+        // exchange trusts an email only from configured providers. If the ID
+        // token omits it, the userinfo endpoint may have it.
+        const text = (value) => typeof value === "string" && value ? value : null;
+        let email = text(claims.email), idp = text(claims.idp), idpName = text(claims.idp_name);
+        if (!email || !idp) {
+          try {
+            const info = await oidc.fetchUserInfo(provider, tokens.access_token, claims.sub);
+            email ??= text(info.email); idp ??= text(info.idp); idpName ??= text(info.idp_name);
+          } catch { /* Signed in without them; the exchange then treats the user as a non-member. */ }
+        }
         const session = store.makeWebSession({ issuer: claims.iss, subject: claims.sub, name: claims.name || "Signed-in user",
-          email: typeof claims.email === "string" ? claims.email : null }, Math.min(claims.exp * 1000, Date.now() + 8 * 60 * 60_000));
+          email, idp, idp_name: idpName }, Math.min(claims.exp * 1000, Date.now() + 8 * 60 * 60_000));
         store.deleteWebSession(jar[sessionCookieName]);
         res.setHeader("Set-Cookie", [cookie(AUTH_COOKIE, "", secure, 0), cookie(sessionCookieName, session.token, secure, 8 * 3600)]);
         return redirect(res, signInReturn(tx.return_to));
@@ -177,8 +291,11 @@ export function createApp(config, options = {}) {
         const input = await body(req);
         if (typeof input.subject !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.subject)) throw new Refusal(400, "Invalid test identity.");
         if (input.email !== undefined && (typeof input.email !== "string" || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(input.email))) throw new Refusal(400, "Invalid test identity.");
-        const session = store.makeWebSession({ issuer: "urn:luminos:test", subject: input.subject, name: typeof input.name === "string" && input.name ? input.name : input.subject, email: input.email },
-          Date.now() + 3600_000);
+        for (const key of ["idp", "idp_name"]) {
+          if (input[key] !== undefined && (typeof input[key] !== "string" || input[key].length > 500)) throw new Refusal(400, "Invalid test identity.");
+        }
+        const session = store.makeWebSession({ issuer: "urn:luminos:test", subject: input.subject, name: typeof input.name === "string" && input.name ? input.name : input.subject, email: input.email,
+          idp: input.idp, idp_name: input.idp_name }, Date.now() + 3600_000);
         res.setHeader("Set-Cookie", cookie(sessionCookieName, session.token, secure, 3600));
         return send(res, 200, { ok: true, csrf: session.csrf });
       }
@@ -228,6 +345,7 @@ export function createApp(config, options = {}) {
         if (method === "GET" && signInReturn(path) !== "/") return send(res, 200, views.login(path), "text/html; charset=utf-8");
         throw new Refusal(401, "Sign in first.");
       }
+      if (isExchange(path)) return await exchangeRoute(req, res, { path, method, who, address, target });
       if (method === "GET" && path === "/api/me") return send(res, 200, { ok: true, name: who.name, csrf: who.csrf, expires: who.expires });
       if (method === "GET" && path === "/api/sessions") return send(res, 200, { ok: true, sessions: store.listSessions(who) });
       if (method === "GET" && path === "/api/proposals") return send(res, 200, { ok: true, proposals: store.listProposals(who) });
@@ -272,7 +390,8 @@ export function createApp(config, options = {}) {
       if (!(error instanceof Refusal)) console.error("Approval service error:", error?.name || "Error");
       if (res.headersSent) return res.destroy();
       if (error instanceof Refusal && error.retryAfter) res.setHeader("Retry-After", String(error.retryAfter));
-      return isApi(path) ? send(res, status, { ok: false, error: message }) : send(res, status, views.errorPage(status, message, who), "text/html; charset=utf-8");
+      return isApi(path) ? send(res, status, { ok: false, error: message })
+        : send(res, status, views.errorPage(status, message, who, isExchange(path) && who ? "exchange" : "approvals"), "text/html; charset=utf-8");
     }
   };
   const server = http.createServer((req, res) => { void handle(req, res); });

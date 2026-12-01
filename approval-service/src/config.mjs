@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // Reject placeholders from current and earlier deployment templates.
 const EXAMPLE_VALUES = new Set([
   "replace-with-client-id",
@@ -49,13 +51,34 @@ export function readConfig(env = process.env) {
     }
   }
   if (new Set(Object.values(rigs)).size !== Object.keys(rigs).length) throw new Error("Rig credentials must be unique.");
+  const database = env.APPROVAL_DATABASE || "./data/approvals.sqlite";
   return {
     host, port, base: base.origin, test, trustProxy,
     testKey: test ? env.APPROVAL_TEST_KEY : "",
-    database: env.APPROVAL_DATABASE || "./data/approvals.sqlite",
+    database,
     issuer: "https://cilogon.org",
     clientId: env.CILOGON_CLIENT_ID || "",
     clientSecret: env.CILOGON_CLIENT_SECRET || "",
     rigs,
+    exchange: exchangeConfig(env, database),
   };
+}
+
+const words = (value) => String(value || "").split(/[\s,]+/).filter(Boolean);
+function emails(name, value) {
+  return words(value).map((address) => {
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(address)) throw new Error(name + " must list email addresses.");
+    return address.toLowerCase();
+  });
+}
+// The lab exchange is on when at least one administrator and one trusted
+// identity provider are configured. Its files go next to the database unless
+// APPROVAL_EXCHANGE_DIR says otherwise.
+function exchangeConfig(env, database) {
+  const members = emails("APPROVAL_EXCHANGE_MEMBERS", env.APPROVAL_EXCHANGE_MEMBERS);
+  const admins = emails("APPROVAL_EXCHANGE_ADMINS", env.APPROVAL_EXCHANGE_ADMINS);
+  const idps = words(env.APPROVAL_EXCHANGE_IDPS);
+  if (idps.some((idp) => idp.length > 500)) throw new Error("APPROVAL_EXCHANGE_IDPS entries must be identity provider identifiers.");
+  const dir = env.APPROVAL_EXCHANGE_DIR || (database === ":memory:" ? "" : path.join(path.dirname(path.resolve(database)), "exchange"));
+  return { enabled: admins.length > 0 && idps.length > 0 && !!dir, dir, members, admins, idps };
 }

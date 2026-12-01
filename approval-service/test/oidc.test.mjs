@@ -40,11 +40,15 @@ test("the production OIDC callback verifies the signed identity and PKCE", async
         case "/.well-known/openid-configuration":
           return Response.json({
             issuer, authorization_endpoint: issuer + "/authorize", token_endpoint: issuer + "/token",
-            jwks_uri: issuer + "/certs", code_challenge_methods_supported: ["S256"],
+            jwks_uri: issuer + "/certs", userinfo_endpoint: issuer + "/userinfo", code_challenge_methods_supported: ["S256"],
             id_token_signing_alg_values_supported: ["RS256"], token_endpoint_auth_methods_supported: ["client_secret_post"],
           });
         case "/certs":
           return Response.json({ keys: [jwk] });
+        // CILogon's userinfo answer when the ID token lacks the email or provider.
+        case "/userinfo":
+          assert.equal(new Headers(options.headers).get("authorization"), "Bearer test-access-token");
+          return Response.json({ sub: "stable-subject", email: "researcher@university.edu", idp: "https://idp.university.edu/userinfo", idp_name: "University" });
         case "/token": {
           const body = new URLSearchParams(options.body);
           const code = body.get("code");
@@ -54,7 +58,9 @@ test("the production OIDC callback verifies the signed identity and PKCE", async
           const now = Math.floor(Date.now() / 1000);
           const claims = {
             iss: code === "wrong-issuer" ? "https://unrelated.example" : issuer,
-            sub: "stable-subject", name: "Test researcher", email: "researcher@university.edu",
+            sub: "stable-subject", name: "Test researcher",
+            // "valid" carries the email and identity provider in the ID token; the others only through userinfo.
+            ...(code === "valid" ? { email: "researcher@university.edu", idp: "https://idp.university.edu/token", idp_name: "University" } : {}),
             aud: code === "wrong-audience" ? "wrong-client" : clientId,
             nonce: code === "wrong-nonce" ? "wrong-nonce" : entry.nonce,
             iat: now - 120, exp: code === "expired" ? now - 60 : now + 120,
@@ -100,6 +106,8 @@ test("the production OIDC callback verifies the signed identity and PKCE", async
       const session = app.store.webSession(cookie.split(";")[0].split("=")[1]);
       assert.equal(session.subject, "stable-subject");
       assert.equal(session.email, "researcher@university.edu");
+      assert.equal(session.idp, code === "valid" ? "https://idp.university.edu/token" : "https://idp.university.edu/userinfo");
+      assert.equal(session.idp_name, "University");
     } else {
       assert.equal(cookie, undefined, "A refused token must not create a session.");
     }
