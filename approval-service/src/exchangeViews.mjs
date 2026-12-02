@@ -170,12 +170,40 @@ export function profilePage(who, profile, saved = false) {
       <div class="row"><button>Save profile</button></div></form>`, who);
 }
 
-export function notMemberPage(who) {
-  return page("Members only", `<p class="eyebrow">Lab exchange</p><h1>The exchange is for lab members</h1>
-    <p>You are signed in, but this identity is not on the exchange's member list. Send the details below to the lab's exchange administrator to be added.</p>
+// status: the administrator's decision on this identity's request, if any.
+export function notMemberPage(who, status = "requested") {
+  const message = status === "rejected"
+    ? "You are signed in, but an administrator has not given this identity access to the exchange. If you think that is a mistake, contact the lab."
+    : "You are signed in, but this identity does not have access yet. Your request is waiting for the lab's exchange administrator, who sees the details below. Check back here after they approve it.";
+  return page("Members only", `<p class="eyebrow">Lab exchange</p><h1>The exchange is for lab members</h1><p>${e(message)}</p>
     <dl class="identity">${item("Name", who.name)}${item("Email", who.email || "Your institution did not release an email address")}
       ${item("Institution", who.idp_name)}${item("Identity provider", who.idp || "Not reported")}</dl>
     <p><a href="/">Return to approvals</a></p>`, who);
+}
+
+const when = (value) => Number.isFinite(value) ? new Date(value).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "—";
+// Administrators admit or refuse people who signed in, and end access they gave.
+export function membersPage(who, rows, listed) {
+  const by = (status) => rows.filter((r) => r.status === status);
+  const action = (r, path, label, cls = "") => `<form action="/exchange/members/${encodeURIComponent(r.id)}/${path}" method="post">${csrf(who)}
+    <button${cls ? ` class="${cls}"` : ""}>${label}</button></form>`;
+  const person = (r, actions, note) => `<article class="card person"><div><h3>${e(r.name)}</h3>
+    <p>${e(r.email || "No email released")} · ${e(r.idp_name || "Unknown institution")}</p>
+    <p class="meta">${e(note)} · identity provider ${e(r.idp || "not reported")}</p></div><div class="row">${actions}</div></article>`;
+  const section = (title, list, empty, render) => `<section><div class="section-title"><h2>${e(title)}</h2><span>${list.length}</span></div>
+    ${list.length ? `<div class="list">${list.map(render).join("")}</div>` : `<p class="empty">${e(empty)}</p>`}</section>`;
+  return page("Members", `<p class="eyebrow">Administrator</p><h1>Members</h1>
+    <p>Everyone who signs in to the portal without exchange access appears here. Granting access admits that exact CILogon identity.</p>
+    ${section("Waiting for access", by("requested"), "No one is waiting.", (r) => person(r,
+      action(r, "grant", "Grant access") + action(r, "reject", "Reject", "secondary"), `First signed in ${when(r.requested_at)}, last seen ${when(r.last_seen)}`))}
+    ${section("Members you admitted", by("member"), "No one yet.", (r) => person(r,
+      action(r, "remove", "Remove access", "secondary"), `Admitted ${when(r.decided_at)} by ${r.decided_by || "an administrator"}`))}
+    ${section("Rejected or removed", by("rejected"), "No one.", (r) => person(r,
+      action(r, "grant", "Grant access", "secondary"), `Decided ${when(r.decided_at)} by ${r.decided_by || "an administrator"}`))}
+    <section><h2>Listed in the portal's settings</h2><p class="meta">These come from APPROVAL_EXCHANGE_ADMINS and APPROVAL_EXCHANGE_MEMBERS in the portal's
+      .env file and are changed there. They need a sign-in from a trusted identity provider.</p>
+      <dl class="identity">${items("Administrators", listed.admins)}${items("Members", listed.members)}
+      ${!listed.admins.length && !listed.members.length ? "<dd>None</dd>" : ""}</dl></section>`, who);
 }
 
 export function disabledPage(who) {

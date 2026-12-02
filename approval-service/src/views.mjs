@@ -31,19 +31,24 @@ export function rigNote(p) {
 }
 
 // section "exchange" brands the page as the lab exchange and shows its links.
-// who.exchange ({ member, admin, pending }) is set by the server for signed-in users.
+// who.exchange ({ member, admin, pending, requests }) is set by the server for
+// signed-in users. Every page links back to the public Luminos website.
+export const WEBSITE = "https://www.luminosmicroscopy.com/";
 export function layout(titleText, content, who, section = "approvals") {
   const exchange = section === "exchange";
+  const count = (n) => n ? ` (${n})` : "";
   const signOut = who ? `<form action="/auth/logout" method="post">${csrf(who)}<button class="link">Sign out</button></form>` : "";
   const links = !who ? "" : exchange && !who.exchange?.member ? `<a href="/">Approvals</a>` : exchange
     ? `<a href="/exchange">Catalog</a><a href="/exchange/publish">Publish</a><a href="/exchange/mine">My packages</a><a href="/exchange/profile">Profile</a>${
-      who.exchange?.admin ? `<a href="/exchange/review">Review${who.exchange.pending ? ` (${who.exchange.pending})` : ""}</a>` : ""}<a href="/">Approvals</a>`
+      who.exchange?.admin ? `<a href="/exchange/review">Review${count(who.exchange.pending)}</a><a href="/exchange/members">Members${count(who.exchange.requests)}</a>` : ""}<a href="/">Approvals</a>`
     : `<a href="/">My sessions</a><a href="/history">History</a>${who.exchange?.member ? `<a href="/exchange">Exchange</a>` : ""}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>${e(titleText)} · Luminos ${exchange ? "Exchange" : "Approvals"}</title><link rel="stylesheet" href="/style.css"></head><body>
-    <header><a class="brand" href="${exchange ? "/exchange" : "/"}">Luminos <span>${exchange ? "Exchange" : "Approvals"}</span></a>
+    <header><div class="brand-row"><a class="site" href="${WEBSITE}">← luminosmicroscopy.com</a>
+      <a class="brand" href="${exchange ? "/exchange" : "/"}">Luminos <span>${exchange ? "Exchange" : "Approvals"}</span></a></div>
       ${who ? `<nav>${links}${signOut}</nav>` : ""}
-    </header><main>${content}</main></body></html>`;
+    </header><main>${content}</main>
+    <footer><a href="${WEBSITE}">Luminos website</a><a href="${WEBSITE}exchange">Sharing tabs and devices</a></footer></body></html>`;
 }
 
 export function login(returnTo = "/") {

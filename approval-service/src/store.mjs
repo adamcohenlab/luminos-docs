@@ -49,7 +49,7 @@ export class Store {
     this.db.exec("PRAGMA journal_mode = WAL;");
     const version = this.db.prepare("PRAGMA user_version").get().user_version;
     const migrations = ["001_initial.sql", "002_experiment_sessions.sql", "003_sign_in_return.sql", "004_owner_name_and_cleanup.sql",
-      "005_repairing_and_rig_reasons.sql", "006_exchange.sql"];
+      "005_repairing_and_rig_reasons.sql", "006_exchange.sql", "007_exchange_access.sql"];
     if (version > migrations.length) throw new Error("Database schema is newer than this service.");
     // Rebuilding a table (005) needs foreign keys off, and SQLite ignores the
     // setting inside a transaction, so it is set here and every migration is

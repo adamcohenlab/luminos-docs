@@ -82,7 +82,7 @@ test("the exchange admits listed members from trusted identity providers only", 
     const user = await login(app.origin, who, who === "mallory" ? "alice@lab.example" : "nobody@lab.example", idp);
     page = await get(app.origin, "/exchange", user);
     assert.equal(page.status, 403);
-    assert.match(await page.text(), /not on the exchange's member list[\s\S]*Test University/);
+    assert.match(await page.text(), /does not have access yet[\s\S]*Test University/);
     assert.doesNotMatch(await (await get(app.origin, "/", user)).text(), /href="\/exchange"/, "non-members get no exchange link");
   }
   assert.match(await (await get(app.origin, "/", alice)).text(), /href="\/exchange"/, "members see the exchange link next to their sessions");
@@ -216,6 +216,53 @@ test("profiles show https links only, next to the member's packages", async (t) 
   const response = await upload(app.origin, "/exchange/publish", alice, "archive", archive());
   const page = await (await get(app.origin, `/exchange/versions/${versionOf(response)}`, alice)).text();
   assert.match(page, /Alice A\.[\s\S]*Cohen Lab[\s\S]*href="https:\/\/scholar\.google\.com\/citations\?user=abc" rel="noopener noreferrer nofollow"/);
+});
+
+test("administrators admit and refuse people who signed in, by identity, and every page links back to the website", async (t) => {
+  const app = await boot(t);
+  const signedOut = await (await get(app.origin, "/")).text();
+  assert.match(signedOut, /href="https:\/\/www\.luminosmicroscopy\.com\/"/, "signed-out pages link back to the website");
+  const admin = await login(app.origin, "admin", "admin@lab.example"), alice = await login(app.origin, "alice", "alice@lab.example");
+  const carol = await login(app.origin, "carol", "carol@gmail.example", "urn:social:provider");
+  let page = await get(app.origin, "/exchange", carol);
+  assert.equal(page.status, 403);
+  assert.match(await page.text(), /waiting for the lab&#39;s exchange administrator/);
+  assert.equal((await get(app.origin, "/exchange/members", alice)).status, 403, "members cannot manage access");
+  let members = await (await get(app.origin, "/exchange/members", admin)).text();
+  assert.match(members, /Members \(1\)/, "the administrator's menu counts waiting requests");
+  assert.match(members, /href="https:\/\/www\.luminosmicroscopy\.com\/"/);
+  assert.match(members, /Waiting for access[\s\S]*Carol[\s\S]*carol@gmail\.example[\s\S]*urn:social:provider[\s\S]*Members you admitted/);
+  const id = /\/exchange\/members\/(acc_[a-f0-9]{32})\/grant/.exec(members)[1];
+  assert.equal((await post(app.origin, `/exchange/members/${id}/grant`, alice, {})).status, 403, "only administrators grant");
+  assert.equal((await post(app.origin, `/exchange/members/${id}/grant`, admin, {}, null)).status, 403, "the Origin check applies");
+  assert.equal((await post(app.origin, `/exchange/members/${id}/grant`, admin, {})).status, 303);
+  assert.equal((await get(app.origin, "/exchange", carol)).status, 200, "a granted identity is a member whatever its provider");
+  assert.equal((await post(app.origin, `/exchange/members/${id}/remove`, admin, {})).status, 303);
+  page = await get(app.origin, "/exchange", carol);
+  assert.equal(page.status, 403);
+  assert.match(await page.text(), /has not given this identity access/);
+  members = await (await get(app.origin, "/exchange/members", admin)).text();
+  assert.match(members, /Rejected or removed[\s\S]*carol@gmail\.example/, "visiting again does not reopen a decision");
+  assert.doesNotMatch(members, /Members \(\d\)/);
+  assert.equal((await post(app.origin, `/exchange/members/${id}/remove`, admin, {})).status, 409);
+  assert.equal((await post(app.origin, `/exchange/members/${id}/grant`, admin, {})).status, 303);
+  assert.equal((await get(app.origin, "/exchange", carol)).status, 200);
+  const other = await login(app.origin, "carol", "carol@gmail.example", "urn:social:provider");
+  assert.equal((await get(app.origin, "/exchange", other)).status, 200, "a new sign-in of the same identity keeps access");
+});
+
+test("people who signed in before the exchange recorded requests appear as waiting", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "luminos-access-"));
+  const database = join(dir, "approvals.sqlite");
+  // The first service records Dave's sign-in and nothing else; the second,
+  // started on the same database, finds it.
+  const first = await boot(t, { APPROVAL_DATABASE: database, APPROVAL_EXCHANGE_DIR: join(dir, "exchange") });
+  await login(first.origin, "dave", "dave@lab.example");
+  const second = await boot(t, { APPROVAL_DATABASE: database, APPROVAL_EXCHANGE_DIR: join(dir, "exchange") });
+  // Registered last so it runs after both services have closed the database.
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const admin = await login(second.origin, "admin", "admin@lab.example");
+  assert.match(await (await get(second.origin, "/exchange/members", admin)).text(), /Waiting for access[\s\S]*dave@lab\.example/);
 });
 
 test("the ZIP writer and reader round-trip and the reader refuses ZIP64", () => {

@@ -104,3 +104,11 @@ legend { padding: 0 .3rem; font-weight: 650; }
 .steps pre { margin: .4rem 0; }
 .identity { padding: 1rem 1.2rem; border: 1px solid #dce4ef; border-radius: 10px; background: white; }
 @media (max-width: 800px) { .package-grid { grid-template-columns: 1fr; } }
+/* Way back to the public website, and the members page */
+.brand-row { display: flex; flex-direction: column; gap: .1rem; }
+.site { color: #687b93; font-size: .8rem; text-decoration: none; }
+.site:hover, footer a:hover { color: #5b46b5; text-decoration: underline; }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; padding: 1.5rem 1.2rem 2.5rem; border-top: 1px solid #dfe6f1; font-size: .85rem; }
+footer a { color: #687b93; text-decoration: none; }
+.card.person .row { margin-top: 0; }
+.card.person form { margin: 0; }

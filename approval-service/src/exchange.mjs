@@ -40,15 +40,57 @@ export class Exchange {
     this.admins = new Set(admins);
     this.idps = new Set(idps);
     mkdirSync(join(dir, "blobs"), { recursive: true });
+    // People who signed in before access requests were recorded.
+    for (const s of this.db.prepare(`SELECT issuer, subject, display_name AS name, email, idp, idp_name, min(created_at) AS at
+      FROM web_sessions GROUP BY issuer, subject`).all()) {
+      if (!this.access(s).member) this.noteRequest(s, s.at);
+    }
   }
 
-  // A member's email must be listed and come from a trusted identity provider:
-  // CILogon also signs in social accounts, whose email claims prove less.
+  // Administrators, and members listed in the settings, need a listed email
+  // from a trusted identity provider: CILogon also signs in social accounts,
+  // whose email claims prove less. Members an administrator admitted on the
+  // portal are admitted by their CILogon identity instead.
   access(who) {
     const email = typeof who?.email === "string" ? who.email.trim().toLowerCase() : "";
     const trusted = !!email && typeof who?.idp === "string" && this.idps.has(who.idp);
     const admin = trusted && this.admins.has(email);
-    return { member: admin || (trusted && this.members.has(email)), admin };
+    if (admin || (trusted && this.members.has(email))) return { member: true, admin, listed: true };
+    const row = who?.issuer && who?.subject
+      ? this.db.prepare("SELECT status FROM exchange_access WHERE issuer = ? AND subject = ?").get(who.issuer, who.subject) : null;
+    return { member: row?.status === "member", admin: false, listed: false, status: row?.status ?? null };
+  }
+
+  // Records a signed-in non-member, so administrators see who asked; refreshes
+  // their details at most once a minute and never reopens a decision.
+  noteRequest(who, at = this.store.now()) {
+    if (!who?.issuer || !who?.subject) return;
+    const text = (value, max) => typeof value === "string" && value ? value.slice(0, max) : null;
+    this.db.prepare(`INSERT INTO exchange_access(id, issuer, subject, name, email, idp, idp_name, status, requested_at, last_seen)
+      VALUES(?,?,?,?,?,?,?,'requested',?,?) ON CONFLICT(issuer, subject) DO UPDATE SET name = excluded.name, email = excluded.email,
+      idp = excluded.idp, idp_name = excluded.idp_name, last_seen = excluded.last_seen WHERE last_seen < excluded.last_seen - 60000`)
+      .run("acc_" + randomUUID().replaceAll("-", ""), who.issuer, who.subject, displayName(who), text(who.email, 320), text(who.idp, 500),
+        text(who.idp_name, 200), at, at);
+  }
+  accessList(who) {
+    this.require(who, { admin: true });
+    return this.db.prepare("SELECT * FROM exchange_access ORDER BY status = 'requested' DESC, last_seen DESC").all();
+  }
+  requestCount() {
+    return this.db.prepare("SELECT count(*) AS n FROM exchange_access WHERE status = 'requested'").get().n;
+  }
+  // grant: admit them; reject: decline the request; remove: end access
+  // granted here. Any decision can be changed later.
+  decideAccess(who, id, decision) {
+    this.require(who, { admin: true });
+    const status = { grant: "member", reject: "rejected", remove: "rejected" }[decision];
+    if (!status || typeof id !== "string" || !/^acc_[a-f0-9]{32}$/.test(id)) bad("Invalid access decision.");
+    const row = this.db.prepare("SELECT * FROM exchange_access WHERE id = ?").get(id);
+    if (!row) missing();
+    if (decision === "remove" && row.status !== "member") conflict("That person is not a member.");
+    this.db.prepare("UPDATE exchange_access SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?").run(status, this.store.now(), displayName(who), id);
+    this.store.audit("exchange_access_" + decision, { who, detail: { issuer: row.issuer, subject: row.subject, email: row.email } });
+    return { status };
   }
   require(who, { admin = false } = {}) {
     const access = this.access(who);

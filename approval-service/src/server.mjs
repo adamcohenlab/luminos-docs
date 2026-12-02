@@ -32,6 +32,7 @@ const exchangePage = /^\/exchange(?:\/[A-Za-z0-9_.\/-]{1,150})?$/;
 const signInReturn = (path) => path === "/history" || proposalPage.test(path) || exchangePage.test(path) ? path : "/";
 const versionRoute = /^\/exchange\/versions\/(pkv_[a-f0-9]{32})(?:\/(edit|preview|download|submit|review|withdraw|delete))?$/;
 const packageRoute = /^\/exchange\/packages\/([a-z][a-z0-9-]{2,59})$/;
+const memberRoute = /^\/exchange\/members\/(acc_[a-f0-9]{32})\/(grant|reject|remove)$/;
 
 function cookies(header) {
   const result = Object.create(null);
@@ -151,7 +152,8 @@ export function createApp(config, options = {}) {
   // Origin and CSRF checks as the approval forms.
   const exchangeRoute = async (req, res, { path, method, who, address, target }) => {
     if (!exchange) return html(res, exchangeViews.disabledPage(who), 404);
-    if (!exchange.access(who).member) return html(res, exchangeViews.notMemberPage(who), 403);
+    const access = exchange.access(who);
+    if (!access.member) return html(res, exchangeViews.notMemberPage(who, access.status), 403);
     const version = versionRoute.exec(path), pkg = packageRoute.exec(path);
     if (method === "GET") {
       if (path === "/exchange") return html(res, exchangeViews.catalog(who, exchange.catalog(who)));
@@ -159,6 +161,9 @@ export function createApp(config, options = {}) {
       if (path === "/exchange/mine") return html(res, exchangeViews.minePage(who, exchange.mine(who)));
       if (path === "/exchange/review") return html(res, exchangeViews.reviewPage(who, exchange.queue(who)));
       if (path === "/exchange/profile") return html(res, exchangeViews.profilePage(who, exchange.profile(who), target.searchParams.get("saved") === "1"));
+      if (path === "/exchange/members") {
+        return html(res, exchangeViews.membersPage(who, exchange.accessList(who), { admins: [...exchange.admins], members: [...exchange.members] }));
+      }
       if (pkg) return html(res, exchangeViews.packagePage(who, exchange.package(who, pkg[1])));
       if (version && !version[2]) {
         const v = exchange.version(who, version[1]);
@@ -197,6 +202,11 @@ export function createApp(config, options = {}) {
       exchange.saveProfile(who, data);
       return redirect(res, "/exchange/profile?saved=1");
     }
+    const member = memberRoute.exec(path);
+    if (member) {
+      exchange.decideAccess(who, member[1], member[2]);
+      return redirect(res, "/exchange/members");
+    }
     if (!version || !version[2]) throw new Refusal(404, "Not found.");
     const id = version[1], page = "/exchange/versions/" + id;
     switch (version[2]) {
@@ -232,7 +242,8 @@ export function createApp(config, options = {}) {
       who = store.webSession(jar[sessionCookieName]);
       if (who && exchange) {
         const access = exchange.access(who);
-        who.exchange = { ...access, pending: access.admin ? exchange.pendingCount() : 0 };
+        if (!access.member) exchange.noteRequest(who);
+        who.exchange = { ...access, pending: access.admin ? exchange.pendingCount() : 0, requests: access.admin ? exchange.requestCount() : 0 };
       }
 
       if (method === "GET" && path === "/style.css") return send(res, 200, css, "text/css; charset=utf-8");
